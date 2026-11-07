@@ -20,6 +20,7 @@
   .janela { background: var(--cartao); border: 2px solid var(--borda); border-radius: 8px; padding: 8px; cursor: pointer; text-align: left; color: var(--texto); }
   .janela[aria-pressed="true"] { border-color: var(--destaque); }
   .janela img { width: 100%; aspect-ratio: 16/9; object-fit: contain; background: #000; border-radius: 4px; display: block; }
+  .janela .vazia { width: 100%; aspect-ratio: 16/9; border-radius: 4px; display: grid; place-items: center; background: #000; color: var(--suave); font-size: 13px; }
   .janela span { display: block; margin-top: 6px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #ao-vivo { display: none; background: var(--cartao); border: 1px solid var(--borda); border-radius: 8px; padding: 16px; }
   #link { width: 100%; margin: 8px 0 12px; }
@@ -29,14 +30,15 @@
 <body>
   <section id="escolha">
     <h1>Telão</h1>
-    <p>Escolha a janela do filme. Só o som desse programa vai para os seus amigos.</p>
+    <p>Escolha a janela do filme: só o som desse programa vai para os seus amigos.
+      Ou escolha a tela inteira: vai o som do PC todo, menos o do Discord.</p>
     <div class="linha">
       <label>Nome da sala <input id="sala" maxlength="40"></label>
       <label>Senha (opcional) <input id="senha" maxlength="49"></label>
       <label>Qualidade
         <select id="fps">
-          <option value="30">1080p 30 fps (~6 Mbps por amigo)</option>
-          <option value="60">1080p 60 fps (~10 Mbps por amigo)</option>
+          <option value="30">1080p 30 fps (até 8 Mbps por amigo)</option>
+          <option value="60">1080p 60 fps (até 12 Mbps por amigo)</option>
         </select>
       </label>
       <button class="leve" id="atualizar">Atualizar lista</button>
@@ -69,16 +71,24 @@
 
   async function listar() {
     const janelas = await telao.janelas();
+    if (!janelas.some((j) => j.id === escolhida)) { escolhida = null; $('iniciar').disabled = true; }
     $('grade').replaceChildren(...janelas.map((j) => {
       const b = document.createElement('button');
       b.className = 'janela';
       b.setAttribute('aria-pressed', String(j.id === escolhida));
-      const img = document.createElement('img');
-      img.src = j.imagem; img.alt = '';
+      const img = document.createElement(j.imagem ? 'img' : 'div');
+      if (j.imagem) { img.src = j.imagem; img.alt = ''; }
+      else { img.className = 'vazia'; img.textContent = 'Minimizada: clique para abrir'; }
       const nome = document.createElement('span');
       nome.textContent = j.nome;
       b.append(img, nome);
-      b.onclick = () => {
+      b.onclick = async () => {
+        if (j.minimizada) { // restaura, espera ela desenhar e já deixa escolhida
+          escolhida = await telao.restaurar(j.id);
+          $('iniciar').disabled = false;
+          setTimeout(listar, 800);
+          return;
+        }
         escolhida = j.id;
         document.querySelectorAll('.janela').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
         $('iniciar').disabled = false;

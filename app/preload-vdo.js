@@ -30,6 +30,7 @@ function instalar(aoChegarPcm, enviarStatus, fps) {
   window.RTCPeerConnection = class extends Original {
     constructor(...a) { super(...a); conexoes.add(this); }
   };
+  window.__telaoConexoes = conexoes; // para diagnóstico
   const anterior = new WeakMap();
   setInterval(async () => {
     const lista = [];

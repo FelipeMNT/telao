@@ -1,8 +1,8 @@
-// Prova que o telao-audio pega SO o programa escolhido.
-// Toca 440 Hz num processo e 880 Hz noutro (volume baixo, ~4 s) e captura cada um.
+// Prova que o telao-audio pega SO o programa escolhido, e que "--tudo-menos" tira so o excluido.
+// Toca 440 Hz num processo e 880 Hz noutro (volume baixo, ~4 s, duas vezes) e captura.
 // Uso: node teste.mjs   (depois de: dotnet build -c Release -o ..\bin-audio)
 import { spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { copyFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
@@ -23,11 +23,11 @@ function wav(freq, seconds) {
   return file;
 }
 
-const play = (file) => spawn('powershell.exe', ['-NoProfile', '-Command', `(New-Object Media.SoundPlayer '${file}').PlaySync()`]);
+const play = (file, exe = 'powershell.exe') => spawn(exe, ['-NoProfile', '-Command', `(New-Object Media.SoundPlayer '${file}').PlaySync()`]);
 
-function capture(pid, ms) {
+function capture(args, ms) {
   return new Promise((resolve, reject) => {
-    const p = spawn(EXE, ['--pid', String(pid)]);
+    const p = spawn(EXE, args);
     const chunks = [];
     let err = '';
     p.stdout.on('data', (c) => chunks.push(c));
@@ -47,7 +47,7 @@ function power(buf, freq) {
 
 const a = play(wav(440, 4)), b = play(wav(880, 4));
 await new Promise((r) => setTimeout(r, 1500)); // espera o PowerShell subir e comecar a tocar
-const [capA, capB] = await Promise.all([capture(a.pid, 1500), capture(b.pid, 1500)]);
+const [capA, capB] = await Promise.all([capture(['--pid', String(a.pid)], 1500), capture(['--pid', String(b.pid)], 1500)]);
 a.kill(); b.kill();
 
 for (const [nome, buf, quer, naoQuer] of [['A', capA, 440, 880], ['B', capB, 880, 440]]) {
@@ -58,3 +58,18 @@ for (const [nome, buf, quer, naoQuer] of [['A', capA, 440, 880], ['B', capB, 880
   assert.ok(sim > nao * 100, `processo ${nome}: vazou o som do outro processo`);
 }
 console.log('OK: cada captura so tem o som do proprio processo');
+
+// Tela inteira: o PC todo menos um programa. O 880 Hz toca numa copia do PowerShell
+// chamada tomteste.exe (o papel do Discord); o 440 Hz num PowerShell normal.
+const copia = join(tmpdir(), 'tomteste.exe');
+copyFileSync('C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe', copia);
+const fica = play(wav(440, 4)), sai = play(wav(880, 4), copia);
+await new Promise((r) => setTimeout(r, 1500));
+const [tudo, soExcluido] = await Promise.all([capture(['--tudo-menos', 'tomteste'], 1500), capture(['--pid', String(sai.pid)], 1500)]);
+fica.kill(); sai.kill();
+assert.ok(power(soExcluido, 880) > 1000, 'tudo-menos: o tomteste nem tocou, o teste nao provaria nada');
+const p440 = power(tudo, 440), p880 = power(tudo, 880);
+console.log(`tudo menos tomteste: 440 Hz = ${p440.toFixed(0)}, 880 Hz = ${p880.toFixed(0)}`);
+assert.ok(p440 > 1000, 'tudo-menos: o som que devia ficar sumiu');
+assert.ok(p440 > p880 * 100, 'tudo-menos: o programa excluido vazou');
+console.log('OK: tudo-menos tira so o programa excluido');

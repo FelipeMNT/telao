@@ -9,6 +9,8 @@ Quem assiste só abre um link no navegador.
 1. Dê dois cliques em `Telao.cmd`. Na primeira vez ele demora um pouco preparando tudo.
 2. Abra o filme no programa de sempre.
 3. No Telão, clique em **Atualizar lista**, escolha a janela do filme e clique em **Transmitir**.
+   - Janela minimizada aparece como "Minimizada: clique para abrir". Um clique restaura e já escolhe.
+   - **Tela cheia** (primeira da lista) manda a tela toda com o som do PC inteiro, **menos o Discord**.
 4. Clique em **Copiar link** e mande para os amigos.
 5. Para encerrar, clique em **Parar** (ou feche a janela "transmitindo").
 
@@ -20,7 +22,7 @@ A senha é opcional: se usar, ela já vai dentro do link.
 - A janela "transmitindo" pode ficar minimizada, mas **não feche**.
 - Se o filme estiver no navegador, o som que vai é o do navegador inteiro.
   Deixe só a aba do filme tocando som.
-- Upload: conte uns 6 Mbps por amigo em 30 fps e 10 Mbps em 60 fps.
+- Upload: até 8 Mbps por amigo em 30 fps e 12 Mbps em 60 fps (o WebRTC desce sozinho se não der).
 - Para sair em 1920x1080, deixe o player em **tela cheia**. Janela menor sai no tamanho dela
   (ampliar só gastaria internet sem ganhar nitidez).
 - Em 60 fps, num monitor de 144 Hz, o teste deu 48 fps (provavelmente 144 ÷ 3). Para filme (24 fps)
@@ -35,7 +37,8 @@ A senha é opcional: se usar, ela já vai dentro do link.
 - `audio/`: programa .NET que captura o som de um processo (e dos filhos dele)
   pelo loopback por processo do Windows 10 2004+ e escreve PCM 48 kHz estéreo no stdout.
   `node audio/teste.mjs` prova o isolamento: toca 440 Hz e 880 Hz em dois processos
-  e confere que cada captura só tem o próprio tom.
+  e confere que cada captura só tem o próprio tom, e que `--tudo-menos` tira só o excluído.
+  Na tela cheia, o excluído é o processo principal do Discord (pai de todos, inclusive o das vozes).
 - `app/`: Electron. Lista as janelas, abre o VDO.Ninja já compartilhando a janela
   escolhida e troca o áudio da captura pelo som vindo do `telao-audio.exe`.
 

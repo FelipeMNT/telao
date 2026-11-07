@@ -1,7 +1,10 @@
-// Telao: transmite UMA janela + o som SO daquele programa pelo VDO.Ninja.
+// Telao: transmite UMA janela + o som SO daquele programa pelo VDO.Ninja,
+// ou a tela inteira com o som do PC menos o Discord.
 const { app, BrowserWindow, desktopCapturer, ipcMain, session } = require('electron');
-const { spawn } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
+const { promisify } = require('node:util');
 const path = require('node:path');
+const executar = promisify(execFile);
 
 const AUDIO_EXE = path.join(__dirname, '..', 'bin-audio', 'telao-audio.exe');
 let escolher, transmissao, captura, fontes = [];
@@ -17,18 +20,42 @@ app.whenReady().then(() => {
 
 ipcMain.handle('janelas', async () => {
   const nossas = BrowserWindow.getAllWindows().map((w) => w.getMediaSourceId());
-  fontes = (await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 320, height: 180 } }))
-    .filter((f) => !nossas.includes(f.id));
-  return fontes.map((f) => ({ id: f.id, nome: f.name, imagem: f.thumbnail.toDataURL() }));
+  const [capturaveis, { stdout }] = await Promise.all([
+    desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 } }),
+    executar(AUDIO_EXE, ['--minimizadas'], { encoding: 'utf8' }),
+  ]);
+  fontes = capturaveis.filter((f) => !nossas.includes(f.id));
+  const lista = fontes.map((f) => ({
+    id: f.id,
+    nome: f.id.startsWith('screen:') ? `${f.name} (som do PC sem o Discord)` : f.name,
+    imagem: f.thumbnail.toDataURL(),
+  }));
+  // o Chromium esconde janelas minimizadas (elas não desenham nada): lista à parte e restaura ao clicar
+  for (const linha of stdout.split(/\r?\n/).filter(Boolean)) {
+    const [hwnd, nome] = linha.split('\t');
+    lista.push({ id: `min:${hwnd}`, nome, imagem: null, minimizada: true });
+  }
+  return lista;
 });
 
-const BITRATE = { 30: 6000, 60: 10000 }; // kbps por amigo
+ipcMain.handle('restaurar', async (e, id) => {
+  if (e.sender !== escolher.webContents || !/^min:\d+$/.test(id)) return;
+  await executar(AUDIO_EXE, ['--restaurar', id.slice(4)]).catch(() => {});
+  escolher.focus(); // a janela restaurada volta por cima; o Telão continua na frente
+  return `window:${id.slice(4)}:0`;
+});
+
+// kbps por amigo (teto: o WebRTC desce sozinho se a internet não der). Com 6000 o teste
+// com movimento encostava em ~5500, ou seja, o teto é que segurava.
+const BITRATE = { 30: 8000, 60: 12000 };
 let fps = 30;
 ipcMain.on('fps', (e) => { e.returnValue = fps; }); // o preload da transmissão pergunta ao abrir
 
-ipcMain.handle('iniciar', (e, { id, sala, senha, fps: pedido }) => {
+ipcMain.handle('iniciar', async (e, { id, sala, senha, fps: pedido }) => {
   if (e.sender !== escolher.webContents) return { erro: 'origem inválida' };
-  const fonte = fontes.find((f) => f.id === id);
+  // janela recém-restaurada pode ainda não estar na última lista: busca de novo
+  const fonte = fontes.find((f) => f.id === id)
+    ?? (await desktopCapturer.getSources({ types: ['window'] })).find((f) => f.id === id);
   if (!fonte) return { erro: 'Essa janela fechou. Atualize a lista.' };
   if (!/^[A-Za-z0-9]{4,40}$/.test(sala)) return { erro: 'Nome da sala: 4 a 40 letras ou números.' };
   if (!/^[A-Za-z0-9]{0,49}$/.test(senha)) return { erro: 'Senha: só letras e números.' };
@@ -36,8 +63,9 @@ ipcMain.handle('iniciar', (e, { id, sala, senha, fps: pedido }) => {
   parar();
   fps = pedido;
 
-  // id do desktopCapturer = "window:<HWND>:0"; o HWND diz de qual programa pegar o som
-  captura = spawn(AUDIO_EXE, ['--hwnd', id.split(':')[1]]);
+  // id do desktopCapturer = "window:<HWND>:0"; o HWND diz de qual programa pegar o som.
+  // Tela inteira ("screen:..."): o som do PC todo, menos o Discord (as vozes da call).
+  captura = spawn(AUDIO_EXE, id.startsWith('screen:') ? ['--tudo-menos', 'Discord'] : ['--hwnd', id.split(':')[1]]);
   captura.stderr.on('data', (d) => console.log('[audio]', String(d).trim()));
   captura.on('error', (err) => console.log('[audio] não abriu:', err.message));
   let resto = Buffer.alloc(0);

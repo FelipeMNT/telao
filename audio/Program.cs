@@ -1,16 +1,22 @@
-// Captura o som de UM programa (e dos processos filhos dele) e escreve no stdout
-// PCM 48 kHz, estereo, 16 bits. O resto do PC (Discord etc.) fica de fora.
-// Uso: telao-audio --pid N | --hwnd N      (estado e erros vao para o stderr)
+// Captura som e escreve no stdout PCM 48 kHz, estereo, 16 bits (estado e erros no stderr).
+//   --pid N | --hwnd N     so o som desse programa (e dos processos filhos dele)
+//   --tudo-menos NOME      o som do PC inteiro, menos esse programa (ex.: Discord)
+//   --minimizadas          lista as janelas minimizadas: "hwnd<TAB>titulo" por linha
+//   --restaurar HWND       restaura uma janela minimizada
 // Requer Windows 10 2004+ (loopback por processo do WASAPI).
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 static class Program
 {
     static int Main(string[] args)
     {
+        if (args is ["--minimizadas"]) return ListarMinimizadas();
+        if (args is ["--restaurar", var h] && long.TryParse(h, out var hr)) return Native.ShowWindow((IntPtr)hr, 9) ? 0 : 1;
+        if (args is ["--tudo-menos", var nome]) return Capturar(RaizDe(nome) ?? (uint)Environment.ProcessId, excluir: true);
         if (args.Length != 2 || !long.TryParse(args[1], out var id) || args[0] is not ("--pid" or "--hwnd"))
         {
-            Console.Error.WriteLine("uso: telao-audio --pid N | --hwnd N");
+            Console.Error.WriteLine("uso: telao-audio --pid N | --hwnd N | --tudo-menos NOME | --minimizadas | --restaurar HWND");
             return 2;
         }
         uint pid = (uint)id;
@@ -25,7 +31,7 @@ static class Program
             }
             // Apps da Loja (Reprodutor de Midia, Filmes e TV...): a janela e da moldura
             // ApplicationFrameHost; o som sai do app que esta dentro dela.
-            if (System.Diagnostics.Process.GetProcessById((int)pid).ProcessName == "ApplicationFrameHost")
+            if (Process.GetProcessById((int)pid).ProcessName == "ApplicationFrameHost")
             {
                 uint moldura = pid;
                 Native.EnumChildWindows((IntPtr)id, (filho, _) =>
@@ -37,8 +43,34 @@ static class Program
                 }, IntPtr.Zero);
             }
         }
+        return Capturar(pid, excluir: false);
+    }
 
-        var client = Native.ActivateProcessLoopback(pid);
+    // O processo mais antigo com esse nome: no Discord e o principal, pai de todos os outros
+    // (inclusive o que toca as vozes). Sem Discord aberto, devolve null.
+    static uint? RaizDe(string nome)
+    {
+        var p = Process.GetProcessesByName(nome).OrderBy(x => { try { return x.StartTime; } catch { return DateTime.MaxValue; } }).FirstOrDefault();
+        return p is null ? null : (uint)p.Id;
+    }
+
+    static int ListarMinimizadas()
+    {
+        Console.OutputEncoding = System.Text.Encoding.UTF8;
+        Native.EnumWindows((h, _) =>
+        {
+            if (!Native.IsWindowVisible(h) || !Native.IsIconic(h) || Native.GetWindow(h, 4) != IntPtr.Zero) return true; // 4 = GW_OWNER
+            if ((Native.GetWindowLongPtr(h, -20) & 0x80) != 0) return true; // WS_EX_TOOLWINDOW
+            var titulo = new System.Text.StringBuilder(256);
+            if (Native.GetWindowText(h, titulo, titulo.Capacity) > 0) Console.WriteLine($"{(long)h}\t{titulo}");
+            return true;
+        }, IntPtr.Zero);
+        return 0;
+    }
+
+    static int Capturar(uint pid, bool excluir)
+    {
+        var client = Native.ActivateProcessLoopback(pid, excluir);
         var fmt = new WaveFormat { Tag = 1, Channels = 2, Rate = 48000, ByteRate = 48000 * 4, Align = 4, Bits = 16 };
         IntPtr pFmt = Marshal.AllocHGlobal(Marshal.SizeOf<WaveFormat>());
         Marshal.StructureToPtr(fmt, pFmt, false);
@@ -50,7 +82,7 @@ static class Program
         client.GetService(typeof(IAudioCaptureClient).GUID, out var svc);
         var capture = (IAudioCaptureClient)svc;
         client.Start();
-        Console.Error.WriteLine($"capturando pid {pid} ({System.Diagnostics.Process.GetProcessById((int)pid).ProcessName})");
+        Console.Error.WriteLine($"capturando {(excluir ? "tudo menos" : "so")} pid {pid} ({Process.GetProcessById((int)pid).ProcessName})");
 
         using var stdout = Console.OpenStandardOutput();
         var buf = Array.Empty<byte>();
@@ -94,6 +126,13 @@ static class Native
     public delegate bool EnumProc(IntPtr hwnd, IntPtr param);
     [DllImport("user32.dll")]
     public static extern bool EnumChildWindows(IntPtr parent, EnumProc callback, IntPtr param);
+    [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc callback, IntPtr param);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint cmd);
+    [DllImport("user32.dll")] public static extern long GetWindowLongPtr(IntPtr h, int index);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int max);
 
     [DllImport("Mmdevapi.dll", ExactSpelling = true, PreserveSig = false)]
     static extern void ActivateAudioInterfaceAsync(
@@ -103,13 +142,14 @@ static class Native
         IActivateAudioInterfaceCompletionHandler handler,
         out IActivateAudioInterfaceAsyncOperation op);
 
-    public static IAudioClient ActivateProcessLoopback(uint pid)
+    public static IAudioClient ActivateProcessLoopback(uint pid, bool excluir)
     {
-        // AUDIOCLIENT_ACTIVATION_PARAMS: tipo PROCESS_LOOPBACK (1), pid, modo INCLUDE_TARGET_PROCESS_TREE (0)
+        // AUDIOCLIENT_ACTIVATION_PARAMS: tipo PROCESS_LOOPBACK (1), pid,
+        // modo INCLUDE_TARGET_PROCESS_TREE (0) ou EXCLUDE_TARGET_PROCESS_TREE (1)
         IntPtr p = Marshal.AllocHGlobal(12);
         Marshal.WriteInt32(p, 0, 1);
         Marshal.WriteInt32(p, 4, (int)pid);
-        Marshal.WriteInt32(p, 8, 0);
+        Marshal.WriteInt32(p, 8, excluir ? 1 : 0);
         // PROPVARIANT do tipo VT_BLOB (65) apontando para os parametros acima
         IntPtr pv = Marshal.AllocHGlobal(24);
         for (int i = 0; i < 24; i += 4) Marshal.WriteInt32(pv, i, 0);
