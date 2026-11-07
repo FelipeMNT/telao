@@ -16,10 +16,26 @@ static class Program
         uint pid = (uint)id;
         // ponytail: usa o dono da janela como raiz da arvore; se algum app tocar som
         // num processo fora dessa arvore, subir ate o processo pai aqui.
-        if (args[0] == "--hwnd" && Native.GetWindowThreadProcessId((IntPtr)id, out pid) == 0)
+        if (args[0] == "--hwnd")
         {
-            Console.Error.WriteLine("janela nao encontrada");
-            return 3;
+            if (Native.GetWindowThreadProcessId((IntPtr)id, out pid) == 0)
+            {
+                Console.Error.WriteLine("janela nao encontrada");
+                return 3;
+            }
+            // Apps da Loja (Reprodutor de Midia, Filmes e TV...): a janela e da moldura
+            // ApplicationFrameHost; o som sai do app que esta dentro dela.
+            if (System.Diagnostics.Process.GetProcessById((int)pid).ProcessName == "ApplicationFrameHost")
+            {
+                uint moldura = pid;
+                Native.EnumChildWindows((IntPtr)id, (filho, _) =>
+                {
+                    Native.GetWindowThreadProcessId(filho, out var dono);
+                    if (dono == moldura) return true;
+                    pid = dono;
+                    return false;
+                }, IntPtr.Zero);
+            }
         }
 
         var client = Native.ActivateProcessLoopback(pid);
@@ -34,7 +50,7 @@ static class Program
         client.GetService(typeof(IAudioCaptureClient).GUID, out var svc);
         var capture = (IAudioCaptureClient)svc;
         client.Start();
-        Console.Error.WriteLine($"capturando pid {pid}");
+        Console.Error.WriteLine($"capturando pid {pid} ({System.Diagnostics.Process.GetProcessById((int)pid).ProcessName})");
 
         using var stdout = Console.OpenStandardOutput();
         var buf = Array.Empty<byte>();
@@ -74,6 +90,10 @@ static class Native
 {
     [DllImport("user32.dll")]
     public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+
+    public delegate bool EnumProc(IntPtr hwnd, IntPtr param);
+    [DllImport("user32.dll")]
+    public static extern bool EnumChildWindows(IntPtr parent, EnumProc callback, IntPtr param);
 
     [DllImport("Mmdevapi.dll", ExactSpelling = true, PreserveSig = false)]
     static extern void ActivateAudioInterfaceAsync(

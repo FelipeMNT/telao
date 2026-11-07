@@ -20,7 +20,14 @@ A senha é opcional: se usar, ela já vai dentro do link.
 - A janela "transmitindo" pode ficar minimizada, mas **não feche**.
 - Se o filme estiver no navegador, o som que vai é o do navegador inteiro.
   Deixe só a aba do filme tocando som.
-- Upload: conte uns 6 Mbps por amigo.
+- Upload: conte uns 6 Mbps por amigo em 30 fps e 10 Mbps em 60 fps.
+- Para sair em 1920x1080, deixe o player em **tela cheia**. Janela menor sai no tamanho dela
+  (ampliar só gastaria internet sem ganhar nitidez).
+- Em 60 fps, num monitor de 144 Hz, o teste deu 48 fps (provavelmente 144 ÷ 3). Para filme (24 fps)
+  isso é ótimo: cada quadro sai exatamente duas vezes. 30 fps entregou 30.
+- Na tela "Transmitindo", cada amigo aparece com kbps, resolução, fps, codec, tipo de conexão
+  e o que está segurando a qualidade (internet ou processador). Se ficar ruim, comece por aí.
+- Apps da Loja (Reprodutor de Mídia, Filmes e TV) funcionam: o Telão acha o player dentro da moldura da janela.
 - Se o vídeo ficar preto: alguns serviços de streaming bloqueiam captura (DRM).
 
 ## Como funciona

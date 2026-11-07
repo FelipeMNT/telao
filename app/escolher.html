@@ -12,7 +12,7 @@
   p { color: var(--suave); margin: 0 0 16px; }
   .linha { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 16px; }
   label { display: grid; gap: 4px; color: var(--suave); font-size: 13px; }
-  input { background: var(--cartao); border: 1px solid var(--borda); color: var(--texto); padding: 8px 10px; border-radius: 6px; font: inherit; width: 220px; }
+  input, select { background: var(--cartao); border: 1px solid var(--borda); color: var(--texto); padding: 8px 10px; border-radius: 6px; font: inherit; width: 220px; }
   button { background: var(--destaque); color: #fff; border: 0; padding: 9px 16px; border-radius: 6px; font: inherit; cursor: pointer; }
   button.leve { background: var(--cartao); border: 1px solid var(--borda); }
   button:disabled { opacity: .4; cursor: default; }
@@ -33,6 +33,12 @@
     <div class="linha">
       <label>Nome da sala <input id="sala" maxlength="40"></label>
       <label>Senha (opcional) <input id="senha" maxlength="49"></label>
+      <label>Qualidade
+        <select id="fps">
+          <option value="30">1080p 30 fps (~6 Mbps por amigo)</option>
+          <option value="60">1080p 60 fps (~10 Mbps por amigo)</option>
+        </select>
+      </label>
       <button class="leve" id="atualizar">Atualizar lista</button>
       <button id="iniciar" disabled>Transmitir</button>
     </div>
@@ -48,6 +54,8 @@
       <button id="copiar">Copiar link</button>
       <button class="leve" id="parar">Parar</button>
     </div>
+    <h1 style="margin-top:16px">Quem está assistindo</h1>
+    <div id="amigos"><p>Ninguém conectado ainda.</p></div>
   </section>
 
 <script>
@@ -81,7 +89,7 @@
 
   $('atualizar').onclick = listar;
   $('iniciar').onclick = async () => {
-    const cfg = { id: escolhida, sala: $('sala').value.trim(), senha: $('senha').value.trim() };
+    const cfg = { id: escolhida, sala: $('sala').value.trim(), senha: $('senha').value.trim(), fps: Number($('fps').value) };
     const r = await telao.iniciar(cfg);
     $('erro').textContent = r.erro || '';
     if (r.erro) return;
@@ -92,6 +100,22 @@
   };
   $('copiar').onclick = () => { navigator.clipboard.writeText($('link').value); $('copiar').textContent = 'Copiado!'; };
   $('parar').onclick = () => telao.parar();
+  const LIMITE = { none: 'nada', bandwidth: 'internet', cpu: 'processador', other: 'outro' };
+  telao.aoStatus((lista) => {
+    $('amigos').replaceChildren(...(lista.length ? lista : [null]).map((a, i) => {
+      const p = document.createElement('p');
+      p.textContent = !a ? 'Ninguém conectado ainda.' : [
+        `Amigo ${i + 1}: ${a.kbps ?? '...'} kbps`,
+        `${a.resolucao} a ${a.fps} fps`,
+        `${a.codec} pela ${/Accelerat|MFT|NVIDIA|AMD|Intel/i.test(a.encoder ?? '') ? 'placa de vídeo' : 'CPU'}`,
+        a.rota.includes('relay') ? 'via servidor (relay)' : 'conexão direta',
+        `segurando a qualidade: ${LIMITE[a.limite] ?? a.limite}`,
+        a.disponivelKbps ? `banda estimada ${a.disponivelKbps} kbps` : '',
+        a.rttMs != null ? `ping ${a.rttMs} ms` : '',
+      ].filter(Boolean).join(' · ');
+      return p;
+    }));
+  });
   telao.aoParar(() => {
     $('ao-vivo').style.display = 'none';
     $('escolha').style.display = 'block';

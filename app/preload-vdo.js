@@ -4,7 +4,11 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.executeInMainWorld({
   func: instalar,
-  args: [(cb) => ipcRenderer.on('pcm', (_e, u8) => cb(u8))],
+  args: [
+    (cb) => ipcRenderer.on('pcm', (_e, u8) => cb(u8)),
+    (lista) => ipcRenderer.send('status', lista),
+    ipcRenderer.sendSync('fps'),
+  ],
 });
 
 // Clica sozinho em "Select screen to share" (a janela já foi escolhida no Telão).
@@ -19,7 +23,43 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 // Serializada e executada no mundo da página: não pode usar nada de fora dela.
-function instalar(aoChegarPcm) {
+function instalar(aoChegarPcm, enviarStatus, fps) {
+  // Guarda cada conexão (uma por amigo) para medir a qualidade a cada 2 s.
+  const conexoes = new Set();
+  const Original = window.RTCPeerConnection;
+  window.RTCPeerConnection = class extends Original {
+    constructor(...a) { super(...a); conexoes.add(this); }
+  };
+  const anterior = new WeakMap();
+  setInterval(async () => {
+    const lista = [];
+    for (const pc of conexoes) {
+      if (pc.connectionState === 'closed') { conexoes.delete(pc); continue; }
+      if (pc.connectionState !== 'connected') continue;
+      const s = new Map();
+      (await pc.getStats()).forEach((x) => s.set(x.id, x));
+      const todos = [...s.values()];
+      const v = todos.filter((x) => x.type === 'outbound-rtp' && x.kind === 'video').sort((a, b) => b.bytesSent - a.bytesSent)[0];
+      if (!v) continue;
+      const transporte = todos.find((x) => x.type === 'transport');
+      const par = s.get(transporte?.selectedCandidatePairId);
+      const a = anterior.get(pc);
+      anterior.set(pc, { bytes: v.bytesSent, t: v.timestamp });
+      lista.push({
+        kbps: a ? Math.round(((v.bytesSent - a.bytes) * 8) / (v.timestamp - a.t)) : null,
+        resolucao: `${v.frameWidth ?? '?'}x${v.frameHeight ?? '?'}`,
+        fps: Math.round(v.framesPerSecond ?? 0),
+        codec: s.get(v.codecId)?.mimeType?.replace('video/', ''),
+        encoder: v.encoderImplementation,
+        limite: v.qualityLimitationReason,
+        rota: [s.get(par?.localCandidateId)?.candidateType, s.get(par?.remoteCandidateId)?.candidateType].join('/'),
+        disponivelKbps: par?.availableOutgoingBitrate ? Math.round(par.availableOutgoingBitrate / 1000) : null,
+        rttMs: par?.currentRoundTripTime != null ? Math.round(par.currentRoundTripTime * 1000) : null,
+      });
+    }
+    enviarStatus(lista);
+  }, 2000);
+
   const PROCESSADOR = `
     class Telao extends AudioWorkletProcessor {
       constructor() {
@@ -75,7 +115,12 @@ function instalar(aoChegarPcm) {
   }
 
   md.getDisplayMedia = async (opcoes = {}) => {
-    const tela = await original({ ...opcoes, audio: false });
+    const video = typeof opcoes.video === 'object' ? opcoes.video : {};
+    // teto 1080p (só reduz; janela menor sai no tamanho dela) e o fps escolhido no Telão
+    const tela = await original({
+      ...opcoes, audio: false,
+      video: { ...video, width: { max: 1920 }, height: { max: 1080 }, frameRate: { ideal: fps, max: fps } },
+    });
     for (const t of tela.getVideoTracks()) t.contentHint = 'motion'; // filme: prioriza fluidez
     tela.addTrack((await audio()).clone());
     return tela;
