@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Telão</title>
+<style>
+  :root { color-scheme: dark; --fundo: #111316; --cartao: #1b1e23; --borda: #2c3138; --texto: #e8eaed; --suave: #9aa0a6; --destaque: #4f8cff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; background: var(--fundo); color: var(--texto); font: 15px system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p { color: var(--suave); margin: 0 0 16px; }
+  .linha { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 16px; }
+  label { display: grid; gap: 4px; color: var(--suave); font-size: 13px; }
+  input { background: var(--cartao); border: 1px solid var(--borda); color: var(--texto); padding: 8px 10px; border-radius: 6px; font: inherit; width: 220px; }
+  button { background: var(--destaque); color: #fff; border: 0; padding: 9px 16px; border-radius: 6px; font: inherit; cursor: pointer; }
+  button.leve { background: var(--cartao); border: 1px solid var(--borda); }
+  button:disabled { opacity: .4; cursor: default; }
+  #grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  .janela { background: var(--cartao); border: 2px solid var(--borda); border-radius: 8px; padding: 8px; cursor: pointer; text-align: left; color: var(--texto); }
+  .janela[aria-pressed="true"] { border-color: var(--destaque); }
+  .janela img { width: 100%; aspect-ratio: 16/9; object-fit: contain; background: #000; border-radius: 4px; display: block; }
+  .janela span { display: block; margin-top: 6px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #ao-vivo { display: none; background: var(--cartao); border: 1px solid var(--borda); border-radius: 8px; padding: 16px; }
+  #link { width: 100%; margin: 8px 0 12px; }
+  #erro { color: #ff7b72; min-height: 1.2em; }
+</style>
+</head>
+<body>
+  <section id="escolha">
+    <h1>Telão</h1>
+    <p>Escolha a janela do filme. Só o som desse programa vai para os seus amigos.</p>
+    <div class="linha">
+      <label>Nome da sala <input id="sala" maxlength="40"></label>
+      <label>Senha (opcional) <input id="senha" maxlength="49"></label>
+      <button class="leve" id="atualizar">Atualizar lista</button>
+      <button id="iniciar" disabled>Transmitir</button>
+    </div>
+    <p id="erro" role="alert"></p>
+    <div id="grade"></div>
+  </section>
+
+  <section id="ao-vivo">
+    <h1>Transmitindo</h1>
+    <p>Mande este link para quem vai assistir:</p>
+    <input id="link" readonly>
+    <div class="linha">
+      <button id="copiar">Copiar link</button>
+      <button class="leve" id="parar">Parar</button>
+    </div>
+  </section>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  let escolhida = null;
+
+  // a sala fica a mesma entre usos, para o link dos amigos não mudar
+  let sala = '';
+  try { sala = localStorage.getItem('sala') || ''; } catch {}
+  $('sala').value = sala || 'telao' + Math.random().toString(36).slice(2, 8);
+
+  async function listar() {
+    const janelas = await telao.janelas();
+    $('grade').replaceChildren(...janelas.map((j) => {
+      const b = document.createElement('button');
+      b.className = 'janela';
+      b.setAttribute('aria-pressed', String(j.id === escolhida));
+      const img = document.createElement('img');
+      img.src = j.imagem; img.alt = '';
+      const nome = document.createElement('span');
+      nome.textContent = j.nome;
+      b.append(img, nome);
+      b.onclick = () => {
+        escolhida = j.id;
+        document.querySelectorAll('.janela').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        $('iniciar').disabled = false;
+      };
+      return b;
+    }));
+  }
+
+  $('atualizar').onclick = listar;
+  $('iniciar').onclick = async () => {
+    const cfg = { id: escolhida, sala: $('sala').value.trim(), senha: $('senha').value.trim() };
+    const r = await telao.iniciar(cfg);
+    $('erro').textContent = r.erro || '';
+    if (r.erro) return;
+    try { localStorage.setItem('sala', cfg.sala); } catch {}
+    $('link').value = r.assistir;
+    $('escolha').style.display = 'none';
+    $('ao-vivo').style.display = 'block';
+  };
+  $('copiar').onclick = () => { navigator.clipboard.writeText($('link').value); $('copiar').textContent = 'Copiado!'; };
+  $('parar').onclick = () => telao.parar();
+  telao.aoParar(() => {
+    $('ao-vivo').style.display = 'none';
+    $('escolha').style.display = 'block';
+    $('copiar').textContent = 'Copiar link';
+    listar();
+  });
+  listar();
+</script>
+</body>
+</html>
