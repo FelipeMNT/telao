@@ -1,0 +1,24 @@
+TELÃO: assistir filme junto, sem delay
+
+Precisa de Windows 10 (versão 2004 ou mais nova) ou Windows 11.
+
+COMO USAR
+1. Descompacte a pasta inteira em qualquer lugar (não rode de dentro do .zip).
+2. Abra o Telao.exe.
+   Se o Windows mostrar "O Windows protegeu o computador": clique em
+   "Mais informações" e depois em "Executar assim mesmo". Aparece porque
+   o programa não tem assinatura paga, não é vírus.
+3. Abra o filme no programa de sempre (Stremio, VLC, navegador...).
+4. No Telão, clique em "Atualizar lista" e escolha:
+   - a JANELA do filme: vai a imagem e o som só daquele programa; ou
+   - a TELA CHEIA: vai a tela toda e o som do PC inteiro, menos o Discord.
+   Janela minimizada aparece como "Minimizada: clique para abrir".
+5. Clique em "Transmitir", depois em "Copiar link", e mande o link para quem vai assistir.
+   Quem assiste só abre o link no navegador (Chrome ou Edge de preferência).
+
+DICAS
+- Deixe o player em tela cheia para sair em 1920x1080.
+- Não abra o link de assistir no mesmo PC que está transmitindo: o som volta repetido.
+- A janela "transmitindo" pode ficar minimizada, mas não feche.
+- Upload: até 8 Mbps por pessoa em 30 fps e 12 Mbps em 60 fps.
+- Na tela do Telão, cada pessoa assistindo aparece com a qualidade e o que está limitando.

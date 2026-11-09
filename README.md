@@ -32,6 +32,13 @@ A senha é opcional: se usar, ela já vai dentro do link.
 - Apps da Loja (Reprodutor de Mídia, Filmes e TV) funcionam: o Telão acha o player dentro da moldura da janela.
 - Se o vídeo ficar preto: alguns serviços de streaming bloqueiam captura (DRM).
 
+## Mandar para outra pessoa
+
+`powershell -ExecutionPolicy Bypass -File empacotar.ps1` gera `dist\Telao.zip` (~180 MB):
+`Telao.exe`, o programa de áudio com o .NET embutido e o `LEIA-ME.txt`. Quem recebe só
+descompacta e abre o `Telao.exe` (Windows 10 2004+ ou 11). Sem assinatura digital, o
+Windows avisa na primeira vez ("Mais informações" > "Executar assim mesmo").
+
 ## Como funciona
 
 - `audio/`: programa .NET que captura o som de um processo (e dos filhos dele)

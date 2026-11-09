@@ -1,1 +1,12 @@
-{"name":"telao","private":true,"main":"main.js","scripts":{"start":"electron ."},"devDependencies":{"electron":"^45.2.3"}}
+{
+  "name": "telao",
+  "productName": "Telão",
+  "version": "1.0.0",
+  "private": true,
+  "main": "main.js",
+  "scripts": { "start": "electron ." },
+  "devDependencies": {
+    "@electron/packager": "^20.3.0",
+    "electron": "^45.2.3"
+  }
+}

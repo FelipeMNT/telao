@@ -6,7 +6,10 @@ const { promisify } = require('node:util');
 const path = require('node:path');
 const executar = promisify(execFile);
 
-const AUDIO_EXE = path.join(__dirname, '..', 'bin-audio', 'telao-audio.exe');
+// empacotado (Telao.exe): o programa de áudio vai em resources/; em desenvolvimento, em ../bin-audio
+const AUDIO_EXE = app.isPackaged
+  ? path.join(process.resourcesPath, 'telao-audio.exe')
+  : path.join(__dirname, '..', 'bin-audio', 'telao-audio.exe');
 let escolher, transmissao, captura, fontes = [];
 
 app.whenReady().then(() => {
