@@ -111,11 +111,15 @@
   $('copiar').onclick = () => { navigator.clipboard.writeText($('link').value); $('copiar').textContent = 'Copiado!'; };
   $('parar').onclick = () => telao.parar();
   const LIMITE = { none: 'nada', bandwidth: 'internet', cpu: 'processador', other: 'outro' };
+  // o kbps do momento sobe e desce com a cena (parada gasta pouco, ação gasta muito): mostra a média de 30 s
+  const historico = [];
   telao.aoStatus((lista) => {
     $('amigos').replaceChildren(...(lista.length ? lista : [null]).map((a, i) => {
       const p = document.createElement('p');
+      if (a?.kbps != null) historico[i] = [...(historico[i] ?? []), a.kbps].slice(-15); // 15 x 2 s
+      const media = historico[i]?.length ? Math.round(historico[i].reduce((x, y) => x + y) / historico[i].length) : null;
       p.textContent = !a ? 'Ninguém conectado ainda.' : [
-        `Amigo ${i + 1}: ${a.kbps ?? '...'} kbps`,
+        `Amigo ${i + 1}: média ${media ?? '...'} kbps (agora ${a.kbps ?? '...'})`,
         `${a.resolucao} a ${a.fps} fps`,
         `${a.codec} pela ${/Accelerat|MFT|NVIDIA|AMD|Intel/i.test(a.encoder ?? '') ? 'placa de vídeo' : 'CPU'}`,
         a.rota.includes('relay') ? 'via servidor (relay)' : 'conexão direta',
@@ -130,6 +134,7 @@
     $('ao-vivo').style.display = 'none';
     $('escolha').style.display = 'block';
     $('copiar').textContent = 'Copiar link';
+    historico.length = 0;
     listar();
   });
   listar();

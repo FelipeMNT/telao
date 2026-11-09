@@ -14,6 +14,9 @@ app.whenReady().then(() => {
     width: 960, height: 720, title: 'Telão', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload-escolher.js') },
   });
+  // as janelas do Telão não aparecem em captura de tela (WDA_EXCLUDEFROMCAPTURE): na Tela cheia
+  // a prévia da transmissão se filmava (espelho infinito), pesava o app e o amigo via o Telão
+  escolher.setContentProtection(true);
   escolher.loadFile('escolher.html');
   escolher.on('closed', () => { parar(); app.quit(); });
 });
@@ -105,6 +108,7 @@ ipcMain.handle('iniciar', async (e, { id, sala, senha, fps: pedido }) => {
     parar();
     escolher?.webContents.send('parou');
   });
+  transmissao.setContentProtection(true);
   transmissao.once('ready-to-show', () => transmissao.showInactive());
   transmissao.loadURL(envio);
   return { assistir };
