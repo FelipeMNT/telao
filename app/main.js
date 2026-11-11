@@ -12,9 +12,14 @@ const AUDIO_EXE = app.isPackaged
   : path.join(__dirname, '..', 'bin-audio', 'telao-audio.exe');
 let escolher, transmissao, captura, fontes = [];
 
+// ícone próprio nas janelas e na barra de tarefas (sem isto aparece o átomo do Electron).
+// O id de app separa o Telão dos outros apps Electron na barra de tarefas.
+const ICONE = path.join(__dirname, 'icone.ico');
+app.setAppUserModelId('Telao');
+
 app.whenReady().then(() => {
   escolher = new BrowserWindow({
-    width: 960, height: 720, title: 'Telão', autoHideMenuBar: true,
+    width: 960, height: 720, title: 'Telão', autoHideMenuBar: true, icon: ICONE,
     webPreferences: { preload: path.join(__dirname, 'preload-escolher.js') },
   });
   // as janelas do Telão não aparecem em captura de tela (WDA_EXCLUDEFROMCAPTURE): na Tela cheia
@@ -90,7 +95,7 @@ ipcMain.handle('iniciar', async (e, { id, sala, senha, fps: pedido }) => {
   // codec=h264: codifica na placa de vídeo; o padrão (VP8) usa o processador e começou em 480p a 1 fps.
 
   transmissao = new BrowserWindow({
-    width: 1100, height: 760, title: 'Telão: transmitindo', autoHideMenuBar: true,
+    width: 1100, height: 760, title: 'Telão: transmitindo', autoHideMenuBar: true, icon: ICONE,
     show: false, // aparece sem roubar o foco (do filme ou de um jogo aberto)
     webPreferences: {
       preload: path.join(__dirname, 'preload-vdo.js'),

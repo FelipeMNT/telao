@@ -8,7 +8,7 @@ dotnet publish audio -c Release -r win-x64 --self-contained -p:PublishSingleFile
 if ($LASTEXITCODE) { throw 'falhou o dotnet publish' }
 
 npm --prefix app install
-npx --prefix app electron-packager app Telao --platform=win32 --arch=x64 --asar --overwrite --out=dist `
+npx --prefix app electron-packager app Telao --platform=win32 --arch=x64 --asar --overwrite --out=dist --icon=app\icone.ico `
   --extra-resource=dist\audio\telao-audio.exe --win32metadata.ProductName=Telao --win32metadata.FileDescription=Telao
 if ($LASTEXITCODE) { throw 'falhou o electron-packager' }
 
