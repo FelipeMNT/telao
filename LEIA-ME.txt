@@ -14,7 +14,8 @@ COMO USAR
    - a JANELA do filme: vai a imagem e o som só daquele programa; ou
    - a TELA CHEIA: vai a tela toda e o som do PC inteiro, menos o Discord.
    Janela minimizada aparece como "Minimizada: clique para abrir".
-5. Clique em "Transmitir", depois em "Copiar link", e mande o link para quem vai assistir.
+5. Clique em "Transmitir". O link já vai copiado: cole e mande para quem vai assistir.
+   Sala, senha e qualidade ficam salvas, então o link é sempre o mesmo.
    Quem assiste só abre o link no navegador (Chrome ou Edge de preferência).
 
 DICAS

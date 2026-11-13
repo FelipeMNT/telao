@@ -1,6 +1,6 @@
 // Telao: transmite UMA janela + o som SO daquele programa pelo VDO.Ninja,
 // ou a tela inteira com o som do PC menos o Discord.
-const { app, BrowserWindow, desktopCapturer, ipcMain, session } = require('electron');
+const { app, BrowserWindow, clipboard, desktopCapturer, ipcMain, session } = require('electron');
 const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const path = require('node:path');
@@ -16,6 +16,19 @@ let escolher, transmissao, captura, fontes = [];
 // O id de app separa o Telão dos outros apps Electron na barra de tarefas.
 const ICONE = path.join(__dirname, 'icone.ico');
 app.setAppUserModelId('Telao');
+
+// --tela-cheia (tecla do deck): já começa a transmitir a tela inteira com a última sala/senha/qualidade
+const TELA_CHEIA = '--tela-cheia';
+ipcMain.on('auto', (e) => { e.returnValue = process.argv.includes(TELA_CHEIA); });
+
+// um Telão só: abrir de novo traz a janela para a frente (e, pela tecla, transmite se tinha parado)
+if (!app.requestSingleInstanceLock()) { app.quit(); return; } // return no topo: módulo CommonJS
+app.on('second-instance', (_e, argv) => {
+  if (!escolher) return;
+  if (escolher.isMinimized()) escolher.restore();
+  escolher.focus();
+  if (argv.includes(TELA_CHEIA)) escolher.webContents.send('tela-cheia');
+});
 
 app.whenReady().then(() => {
   escolher = new BrowserWindow({
@@ -120,6 +133,7 @@ ipcMain.handle('iniciar', async (e, { id, sala, senha, fps: pedido }) => {
   transmissao.setContentProtection(true);
   transmissao.once('ready-to-show', () => transmissao.showInactive());
   transmissao.loadURL(envio);
+  clipboard.writeText(assistir); // já fica pronto para colar no Discord
   return { assistir };
 });
 

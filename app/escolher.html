@@ -64,10 +64,13 @@
   const $ = (id) => document.getElementById(id);
   let escolhida = null;
 
-  // a sala fica a mesma entre usos, para o link dos amigos não mudar
-  let sala = '';
-  try { sala = localStorage.getItem('sala') || ''; } catch {}
-  $('sala').value = sala || 'telao' + Math.random().toString(36).slice(2, 8);
+  // sala, senha e qualidade ficam as mesmas entre usos: o link dos amigos não muda
+  // e a tecla do deck (--tela-cheia) repete a última transmissão
+  let salvo = {};
+  try { salvo = { sala: localStorage.getItem('sala'), senha: localStorage.getItem('senha'), fps: localStorage.getItem('fps') }; } catch {}
+  $('sala').value = salvo.sala || 'telao' + Math.random().toString(36).slice(2, 8);
+  $('senha').value = salvo.senha || '';
+  if (salvo.fps) $('fps').value = salvo.fps;
 
   async function listar() {
     const janelas = await telao.janelas();
@@ -95,6 +98,7 @@
       };
       return b;
     }));
+    return janelas;
   }
 
   $('atualizar').onclick = listar;
@@ -103,11 +107,21 @@
     const r = await telao.iniciar(cfg);
     $('erro').textContent = r.erro || '';
     if (r.erro) return;
-    try { localStorage.setItem('sala', cfg.sala); } catch {}
+    try { localStorage.setItem('sala', cfg.sala); localStorage.setItem('senha', cfg.senha); localStorage.setItem('fps', String(cfg.fps)); } catch {}
     $('link').value = r.assistir;
+    $('copiar').textContent = 'Copiado!'; // o Telão já copia o link ao começar
     $('escolha').style.display = 'none';
     $('ao-vivo').style.display = 'block';
   };
+  // tecla do deck: escolhe a tela inteira e transmite (se já estiver transmitindo, não mexe)
+  async function telaCheia() {
+    if ($('ao-vivo').style.display === 'block') return;
+    const tela = (await listar()).find((j) => j.id.startsWith('screen:'));
+    if (!tela) { $('erro').textContent = 'Não achei a tela para transmitir.'; return; }
+    escolhida = tela.id;
+    await $('iniciar').onclick();
+  }
+  telao.aoTelaCheia(telaCheia);
   $('copiar').onclick = () => { navigator.clipboard.writeText($('link').value); $('copiar').textContent = 'Copiado!'; };
   $('parar').onclick = () => telao.parar();
   const LIMITE = { none: 'nada', bandwidth: 'internet', cpu: 'processador', other: 'outro' };
@@ -137,7 +151,7 @@
     historico.length = 0;
     listar();
   });
-  listar();
+  if (telao.auto) telaCheia(); else listar();
 </script>
 </body>
 </html>

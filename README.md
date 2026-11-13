@@ -14,8 +14,12 @@ Quem assiste só abre um link no navegador.
 4. Clique em **Copiar link** e mande para os amigos.
 5. Para encerrar, clique em **Parar** (ou feche a janela "transmitindo").
 
-O nome da sala fica salvo, então o link dos amigos é sempre o mesmo.
-A senha é opcional: se usar, ela já vai dentro do link.
+Sala, senha e qualidade ficam salvas, então o link dos amigos é sempre o mesmo.
+A senha é opcional: se usar, ela já vai dentro do link. Ao transmitir, o link já vai para a área de transferência.
+
+**Atalho direto:** `Telao.exe --tela-cheia` abre e já transmite a tela cheia com as últimas
+configurações (é o que a tecla do Ulanzi chama, via `abrir-telao.vbs`). Só abre um Telão por vez:
+abrir de novo traz a janela para a frente.
 
 ## Dicas
 

@@ -7,4 +7,6 @@ contextBridge.exposeInMainWorld('telao', {
   parar: () => ipcRenderer.invoke('parar'),
   aoParar: (cb) => ipcRenderer.on('parou', () => cb()),
   aoStatus: (cb) => ipcRenderer.on('status', (_e, lista) => cb(lista)),
+  auto: ipcRenderer.sendSync('auto'),
+  aoTelaCheia: (cb) => ipcRenderer.on('tela-cheia', () => cb()),
 });
