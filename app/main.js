@@ -90,7 +90,8 @@ ipcMain.handle('iniciar', async (e, { id, sala, senha, fps: pedido }) => {
   session.defaultSession.setDisplayMediaRequestHandler((_req, cb) => cb({ video: fonte }));
   const hash = senha ? `#p=${senha}` : '';
   const envio = `https://vdo.ninja/?push=${sala}&ss&quality=0&proaudio=1&autostart${hash}`;
-  const assistir = `https://vdo.ninja/?view=${sala}&proaudio=1&videobitrate=${BITRATE[fps]}&scale=100&codec=h264${hash}`;
+  const assistir = `https://vdo.ninja/?view=${sala}&proaudio=1&videobitrate=${BITRATE[fps]}&scale=100&codec=h264&buffer=500${hash}`;
+  // buffer=500: segura meio segundo para entregar os quadros no compasso (a rede entrega irregular)
   // scale=100: não reduz para o tamanho da janela de quem vê.
   // codec=h264: codifica na placa de vídeo; o padrão (VP8) usa o processador e começou em 480p a 1 fps.
 

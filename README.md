@@ -32,6 +32,12 @@ A senha é opcional: se usar, ela já vai dentro do link.
 - Apps da Loja (Reprodutor de Mídia, Filmes e TV) funcionam: o Telão acha o player dentro da moldura da janela.
 - Se o vídeo ficar preto: alguns serviços de streaming bloqueiam captura (DRM).
 
+## Instalar neste PC (no SSD)
+
+Depois do `empacotar.ps1`, rode `powershell -ExecutionPolicy Bypass -File instalar.ps1`:
+copia para `C:\Telao` e cria o atalho "Telao" na Área de Trabalho e no Menu Iniciar.
+Rodar de novo atualiza (feche o Telão antes). O D: é HD mecânico: abrir de lá leva ~10 s a frio.
+
 ## Mandar para outra pessoa
 
 `powershell -ExecutionPolicy Bypass -File empacotar.ps1` gera `dist\Telao.zip` (~180 MB):

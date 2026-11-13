@@ -3,7 +3,8 @@ TELÃO: assistir filme junto, sem delay
 Precisa de Windows 10 (versão 2004 ou mais nova) ou Windows 11.
 
 COMO USAR
-1. Descompacte a pasta inteira em qualquer lugar (não rode de dentro do .zip).
+1. Descompacte a pasta inteira (não rode de dentro do .zip), de preferência num SSD,
+   como o C:. Num HD comum a primeira abertura do dia pode levar uns 15 segundos.
 2. Abra o Telao.exe.
    Se o Windows mostrar "O Windows protegeu o computador": clique em
    "Mais informações" e depois em "Executar assim mesmo". Aparece porque
