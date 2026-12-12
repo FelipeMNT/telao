@@ -3,6 +3,8 @@
 //   --tudo-menos NOME      o som do PC inteiro, menos esse programa (ex.: Discord)
 //   --minimizadas          lista as janelas minimizadas: "hwnd<TAB>titulo" por linha
 //   --restaurar HWND       restaura uma janela minimizada
+//   --destravar PID...     tira esses processos da economia de energia do Windows 11
+//                          (EcoQoS e relógio arredondado em 15,6 ms quando a janela está escondida)
 // Requer Windows 10 2004+ (loopback por processo do WASAPI).
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -14,9 +16,10 @@ static class Program
         if (args is ["--minimizadas"]) return ListarMinimizadas();
         if (args is ["--restaurar", var h] && long.TryParse(h, out var hr)) return Native.ShowWindow((IntPtr)hr, 9) ? 0 : 1;
         if (args is ["--tudo-menos", var nome]) return Capturar(RaizDe(nome) ?? (uint)Environment.ProcessId, excluir: true);
+        if (args is ["--destravar", ..]) return Destravar(args[1..]);
         if (args.Length != 2 || !long.TryParse(args[1], out var id) || args[0] is not ("--pid" or "--hwnd"))
         {
-            Console.Error.WriteLine("uso: telao-audio --pid N | --hwnd N | --tudo-menos NOME | --minimizadas | --restaurar HWND");
+            Console.Error.WriteLine("uso: telao-audio --pid N | --hwnd N | --tudo-menos NOME | --minimizadas | --restaurar HWND | --destravar PID...");
             return 2;
         }
         uint pid = (uint)id;
@@ -52,6 +55,24 @@ static class Program
     {
         var p = Process.GetProcessesByName(nome).OrderBy(x => { try { return x.StartTime; } catch { return DateTime.MaxValue; } }).FirstOrDefault();
         return p is null ? null : (uint)p.Id;
+    }
+
+    // ideia e medição do amigo (13/11): escondido atrás do filme, o relógio da captura caía em passos de 15,6 ms
+    static int Destravar(string[] pids)
+    {
+        int ok = 0;
+        foreach (var p in pids)
+        {
+            if (!int.TryParse(p, out var pid)) continue;
+            var h = Native.OpenProcess(0x0200, false, pid); // PROCESS_SET_INFORMATION
+            if (h == IntPtr.Zero) continue;
+            // ControlMask 0x5 = EXECUTION_SPEED | IGNORE_TIMER_RESOLUTION; StateMask 0 = nunca limitar
+            var s = new Native.PowerThrottling { Version = 1, ControlMask = 0x5, StateMask = 0 };
+            if (Native.SetProcessInformation(h, 4, ref s, Marshal.SizeOf<Native.PowerThrottling>())) ok++;
+            Native.CloseHandle(h);
+        }
+        Console.Error.WriteLine($"destravados {ok} de {pids.Length}");
+        return 0;
     }
 
     static int ListarMinimizadas()
@@ -133,6 +154,11 @@ static class Native
     [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint cmd);
     [DllImport("user32.dll")] public static extern long GetWindowLongPtr(IntPtr h, int index);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int max);
+
+    public struct PowerThrottling { public uint Version, ControlMask, StateMask; }
+    [DllImport("kernel32.dll")] public static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+    [DllImport("kernel32.dll")] public static extern bool SetProcessInformation(IntPtr h, int infoClass, ref PowerThrottling info, int size);
+    [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
 
     [DllImport("Mmdevapi.dll", ExactSpelling = true, PreserveSig = false)]
     static extern void ActivateAudioInterfaceAsync(

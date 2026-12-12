@@ -35,10 +35,11 @@
     <div class="linha">
       <label>Nome da sala <input id="sala" maxlength="40"></label>
       <label>Senha (opcional) <input id="senha" maxlength="49"></label>
-      <label>Qualidade
-        <select id="fps">
-          <option value="30">1080p 30 fps (até 8 Mbps por amigo)</option>
-          <option value="60" selected>1080p 60 fps (até 12 Mbps por amigo)</option>
+      <label>O que vai transmitir
+        <select id="modo" style="width:330px">
+          <option value="filme">Filme: ritmo regulado, 0,3 s de atraso (até 8 Mbps)</option>
+          <option value="jogo">Jogo: 60 fps, atraso mínimo (até 12 Mbps)</option>
+          <option value="leve">Leve: 30 fps, PC ou internet fracos (até 8 Mbps)</option>
         </select>
       </label>
       <button class="leve" id="atualizar">Atualizar lista</button>
@@ -67,10 +68,10 @@
   // sala, senha e qualidade ficam as mesmas entre usos: o link dos amigos não muda
   // e a tecla do deck (--tela-cheia) repete a última transmissão
   let salvo = {};
-  try { salvo = { sala: localStorage.getItem('sala'), senha: localStorage.getItem('senha'), fps: localStorage.getItem('fps') }; } catch {}
+  try { salvo = { sala: localStorage.getItem('sala'), senha: localStorage.getItem('senha'), modo: localStorage.getItem('modo') }; } catch {}
   $('sala').value = salvo.sala || 'telao' + Math.random().toString(36).slice(2, 8);
   $('senha').value = salvo.senha || '';
-  if (salvo.fps) $('fps').value = salvo.fps;
+  if (salvo.modo) $('modo').value = salvo.modo;
 
   async function listar() {
     const janelas = await telao.janelas();
@@ -103,11 +104,11 @@
 
   $('atualizar').onclick = listar;
   $('iniciar').onclick = async () => {
-    const cfg = { id: escolhida, sala: $('sala').value.trim(), senha: $('senha').value.trim(), fps: Number($('fps').value) };
+    const cfg = { id: escolhida, sala: $('sala').value.trim(), senha: $('senha').value.trim(), modo: $('modo').value };
     const r = await telao.iniciar(cfg);
     $('erro').textContent = r.erro || '';
     if (r.erro) return;
-    try { localStorage.setItem('sala', cfg.sala); localStorage.setItem('senha', cfg.senha); localStorage.setItem('fps', String(cfg.fps)); } catch {}
+    try { localStorage.setItem('sala', cfg.sala); localStorage.setItem('senha', cfg.senha); localStorage.setItem('modo', cfg.modo); } catch {}
     $('link').value = r.assistir;
     $('copiar').textContent = 'Copiado!'; // o Telão já copia o link ao começar
     $('escolha').style.display = 'none';
@@ -135,6 +136,8 @@
       p.textContent = !a ? 'Ninguém conectado ainda.' : [
         `Amigo ${i + 1}: média ${media ?? '...'} kbps (agora ${a.kbps ?? '...'})`,
         `${a.resolucao} a ${a.fps} fps`,
+        `captura ${a.fonteFps} fps (teto ${a.capturaMax}, ${a.hint})`,
+        a.cadencia == null ? '' : a.cadencia ? `cadência travada em ${(1000 / a.cadencia).toFixed(2)} qps` : 'cadência livre',
         `${a.codec} pela ${/Accelerat|MFT|NVIDIA|AMD|Intel/i.test(a.encoder ?? '') ? 'placa de vídeo' : 'CPU'}`,
         a.rota.includes('relay') ? 'via servidor (relay)' : 'conexão direta',
         `segurando a qualidade: ${LIMITE[a.limite] ?? a.limite}`,

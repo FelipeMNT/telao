@@ -22,5 +22,6 @@ DICAS
 - Deixe o player em tela cheia para sair em 1920x1080.
 - Não abra o link de assistir no mesmo PC que está transmitindo: o som volta repetido.
 - A janela "transmitindo" pode ficar minimizada, mas não feche.
-- Upload: até 8 Mbps por pessoa em 30 fps e 12 Mbps em 60 fps.
+- Escolha o modo: Filme (mais fluido, 0,3 s de atraso), Jogo (60 fps, atraso mínimo)
+  ou Leve (30 fps, para PC ou internet fracos).
 - Na tela do Telão, cada pessoa assistindo aparece com a qualidade e o que está limitando.

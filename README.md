@@ -18,15 +18,21 @@ Sala, senha e qualidade ficam salvas, então o link dos amigos é sempre o mesmo
 A senha é opcional: se usar, ela já vai dentro do link. Ao transmitir, o link já vai para a área de transferência.
 
 **Atalho direto:** `Telao.exe --tela-cheia` abre e já transmite a tela cheia com as últimas
-configurações (é o que a tecla do Ulanzi chama, via `abrir-telao.vbs`). Só abre um Telão por vez:
+configurações; com o Telão já transmitindo, o mesmo comando para. Só abre um Telão por vez:
 abrir de novo traz a janela para a frente.
+
+**Tecla do Ulanzi:** plugin `Pessoal/ulanzi-claude/com.ulanzi.telao.ulanziPlugin` (ação "Transmitir tela
+cheia"). Ela chama `abrir-telao.vbs` e fica com a bolinha vermelha enquanto transmite: o Telão grava o
+PID dele em `%TEMP%\telao-ao-vivo.txt` ao começar e apaga ao parar.
 
 ## Dicas
 
 - A janela "transmitindo" pode ficar minimizada, mas **não feche**.
 - Se o filme estiver no navegador, o som que vai é o do navegador inteiro.
   Deixe só a aba do filme tocando som.
-- Upload: até 8 Mbps por amigo em 30 fps e 12 Mbps em 60 fps (o WebRTC desce sozinho se não der).
+- Modos: **Filme** (captura até 120 fps, regulador de cadência, 0,25 s de folga em quem assiste, até 8 Mbps),
+  **Jogo** (60 fps, sem folga, até 12 Mbps) e **Leve** (30 fps, até 8 Mbps). O WebRTC desce sozinho se não der.
+  Modos, regulador e "destravar" vieram do amigo em 13/11: ver `NOTAS-AMIGO-2026-11-13.md` (medições e pontos em aberto).
 - Para sair em 1920x1080, deixe o player em **tela cheia**. Janela menor sai no tamanho dela
   (ampliar só gastaria internet sem ganhar nitidez).
 - Em 60 fps, num monitor de 144 Hz, o teste deu 48 fps (provavelmente 144 ÷ 3). Para filme (24 fps)
@@ -61,4 +67,4 @@ Windows avisa na primeira vez ("Mais informações" > "Executar assim mesmo").
 
 Testado em 07/11/2026 neste PC: quem assiste recebeu o tom da janela escolhida
 nos dois canais e o som de outro processo ficou no ruído de fundo (80 dB abaixo).
-Ainda falta o teste com um amigo em outra rede.
+Desde então, usado com amigos em outras redes (assistindo e transmitindo).
