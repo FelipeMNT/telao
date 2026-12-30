@@ -5,7 +5,6 @@
 //   --restaurar HWND       restaura uma janela minimizada
 //   --destravar PID...     tira esses processos da economia de energia do Windows 11
 //                          (EcoQoS e relógio arredondado em 15,6 ms quando a janela está escondida)
-//   --controles             controles virtuais de Xbox comandados pelo stdin (ver Controles.cs)
 // Requer Windows 10 2004+ (loopback por processo do WASAPI).
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -17,11 +16,10 @@ static class Program
         if (args is ["--minimizadas"]) return ListarMinimizadas();
         if (args is ["--restaurar", var h] && long.TryParse(h, out var hr)) return Native.ShowWindow((IntPtr)hr, 9) ? 0 : 1;
         if (args is ["--tudo-menos", var nome]) return Capturar(RaizDe(nome) ?? (uint)Environment.ProcessId, excluir: true);
-        if (args is ["--controles"]) return Controles.Rodar();
         if (args is ["--destravar", ..]) return Destravar(args[1..]);
         if (args.Length != 2 || !long.TryParse(args[1], out var id) || args[0] is not ("--pid" or "--hwnd"))
         {
-            Console.Error.WriteLine("uso: telao-audio --pid N | --hwnd N | --tudo-menos NOME | --minimizadas | --restaurar HWND | --destravar PID... | --controles");
+            Console.Error.WriteLine("uso: telao-audio --pid N | --hwnd N | --tudo-menos NOME | --minimizadas | --restaurar HWND | --destravar PID...");
             return 2;
         }
         uint pid = (uint)id;

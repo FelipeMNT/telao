@@ -25,25 +25,6 @@ abrir de novo traz a janela para a frente.
 cheia"). Ela chama `abrir-telao.vbs` e fica com a bolinha vermelha enquanto transmite: o Telão grava o
 PID dele em `%TEMP%\telao-ao-vivo.txt` ao começar e apaga ao parar.
 
-## Jogar de longe (modo Jogo)
-
-No modo **Jogo**, o link abre a nossa página (`docs/index.html`, no GitHub Pages) com o mesmo vídeo e o botão
-**Quero jogar**. O pedido aparece no Telão e só depois de **Liberar controle** o PC ganha um controle de Xbox
-virtual para aquela pessoa (até 4 ao mesmo tempo). Tirar: botão na lista ou **Ctrl+Shift+F12**, que corta todos.
-
-- Quem transmite precisa do driver [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/latest) (instala uma vez).
-- Quem joga usa Chrome ou Edge no PC, com a página em primeiro plano. Se a Steam dele mexer no mouse com o controle,
-  feche a Steam ou desligue o "layout da área de trabalho".
-- Só controle, por enquanto. Teclado e mouse ficam para depois.
-- Evite jogos com anti-cheat: alguns não aceitam controle virtual.
-
-Caminho: página → canal de dados do VDO.Ninja (direto entre os PCs) → `preload-vdo.js` → `jogadores.js` (permissões)
-→ `telao-audio --controles` (ViGEm). Sem notícia por 0,7 s o controle solta tudo; por 6 s, some. Quem já foi liberado
-e caiu volta sozinho até o fim da transmissão.
-
-Testes: `node app/jogadores.teste.mjs` (permissões) e `audio/teste-controles.ps1` (controle virtual lido pelo XInput).
-`TELAO_PAGINA=http://127.0.0.1:porta/` troca a página por uma local.
-
 ## Dicas
 
 - A janela "transmitindo" pode ficar minimizada, mas **não feche**.

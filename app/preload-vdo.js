@@ -9,8 +9,6 @@ contextBridge.executeInMainWorld({
     (lista) => ipcRenderer.send('status', lista),
     ipcRenderer.sendSync('fps'),
     ipcRenderer.sendSync('cadencia'),
-    (conexao, msg) => ipcRenderer.send('jogador', conexao, msg),
-    (cb) => ipcRenderer.on('responder', (_e, conexao, msg) => cb(conexao, msg)),
   ],
 });
 
@@ -26,7 +24,7 @@ window.addEventListener('DOMContentLoaded', () => {
 });
 
 // Serializada e executada no mundo da página: não pode usar nada de fora dela.
-function instalar(aoChegarPcm, enviarStatus, fps, cadencia, enviarJogador, aoResponder) {
+function instalar(aoChegarPcm, enviarStatus, fps, cadencia) {
   // Guarda cada conexão (uma por amigo) para medir a qualidade a cada 2 s.
   const conexoes = new Set();
   let trilhaVideo; // a trilha da captura, para mostrar o fps que ela realmente está usando
@@ -41,30 +39,7 @@ function instalar(aoChegarPcm, enviarStatus, fps, cadencia, enviarJogador, aoRes
   const Original = window.RTCPeerConnection;
   window.RTCPeerConnection = class extends Original {
     constructor(...a) { super(...a); conexoes.add(this); }
-    createDataChannel(nome, opcoes) {
-      const canal = super.createDataChannel(nome, opcoes);
-      if (nome === 'sendChannel') ouvirJogador(canal);
-      return canal;
-    }
   };
-
-  // Quem joga de longe: a página dele (docs/index.html) manda o controle pelo canal de dados que o VDO.Ninja
-  // já abre com cada amigo, direto de um PC para o outro. As respostas voltam pelo mesmo canal.
-  const canais = new Map();
-  let proximo = 1;
-  function ouvirJogador(canal) {
-    const conexao = proximo++;
-    canais.set(conexao, canal);
-    canal.addEventListener('close', () => canais.delete(conexao));
-    canal.addEventListener('message', (e) => {
-      if (typeof e.data !== 'string' || e.data.length > 500 || !e.data.startsWith('{"pipe":{"telao":')) return;
-      try { enviarJogador(conexao, JSON.parse(e.data).pipe.telao); } catch {}
-    });
-  }
-  aoResponder((conexao, msg) => {
-    const canal = canais.get(conexao);
-    if (canal?.readyState === 'open') canal.send(JSON.stringify({ pipe: { telao: msg } }));
-  });
   window.__telaoConexoes = conexoes; // para diagnóstico
 
   // Regulador de cadência (modo Filme). A captura enxerga cada quadro do filme com até ~17 ms de erro
