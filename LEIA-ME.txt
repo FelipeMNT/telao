@@ -18,6 +18,13 @@ COMO USAR
    Sala, senha e qualidade ficam salvas, então o link é sempre o mesmo.
    Quem assiste só abre o link no navegador (Chrome ou Edge de preferência).
 
+JOGAR DE LONGE (modo Jogo)
+- Quem abre o link clica em "Quero jogar". No Telão, clique em "Liberar controle".
+- Para tirar o controle de todos na hora: Ctrl+Shift+F12.
+- Na primeira vez o Telão pode pedir um driver (ViGEmBus): clique em "Baixar o driver",
+  instale e libere de novo. Só quem transmite precisa dele.
+- Quem joga usa Chrome ou Edge, com o controle ligado no PC dele.
+
 DICAS
 - Deixe o player em tela cheia para sair em 1920x1080.
 - Não abra o link de assistir no mesmo PC que está transmitindo: o som volta repetido.

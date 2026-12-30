@@ -1,11 +1,12 @@
 // Telao: transmite UMA janela + o som SO daquele programa pelo VDO.Ninja,
 // ou a tela inteira com o som do PC menos o Discord.
-const { app, BrowserWindow, clipboard, desktopCapturer, ipcMain, session } = require('electron');
+const { app, BrowserWindow, clipboard, desktopCapturer, globalShortcut, ipcMain, Notification, session, shell } = require('electron');
 const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
+const { criarJogadores } = require('./jogadores.js');
 const executar = promisify(execFile);
 
 // Com um jogo em primeiro plano o Chromium trata o Telão como "em segundo plano" e baixa a
@@ -105,11 +106,14 @@ ipcMain.handle('restaurar', async (e, id) => {
 // jogo:  60 fps, mais bitrate e sem folga (atraso mínimo). leve: 30 fps para PC ou internet fracos.
 const MODOS = {
   filme: { fps: 120, kbps: 8000, folga: 250, cadencia: true },
-  jogo: { fps: 60, kbps: 12000, folga: 0 },
+  jogo: { fps: 60, kbps: 12000, folga: 0, jogar: true },
   leve: { fps: 30, kbps: 8000, folga: 0 },
 };
+// Página de quem assiste no modo Jogo: o mesmo vídeo, mais o botão "Quero jogar" (docs/index.html no GitHub Pages)
+const PAGINA = process.env.TELAO_PAGINA ?? 'https://felipemnt.github.io/telao/';
 let fps = 60;
 let cadencia = false;
+let jogando = false; // só o modo Jogo aceita pedido de controle
 ipcMain.on('fps', (e) => { e.returnValue = fps; }); // o preload da transmissão pergunta ao abrir
 ipcMain.on('cadencia', (e) => { e.returnValue = cadencia; });
 
@@ -126,6 +130,7 @@ ipcMain.handle('iniciar', async (e, { id, sala, senha, modo: pedido }) => {
   parar();
   fps = modo.fps;
   cadencia = !!modo.cadencia;
+  jogando = !!modo.jogar;
 
   // id do desktopCapturer = "window:<HWND>:0"; o HWND diz de qual programa pegar o som.
   // Tela inteira ("screen:..."): o som do PC todo, menos o Discord (as vozes da call).
@@ -143,7 +148,9 @@ ipcMain.handle('iniciar', async (e, { id, sala, senha, modo: pedido }) => {
   session.defaultSession.setDisplayMediaRequestHandler((_req, cb) => cb({ video: fonte }));
   const hash = senha ? `#p=${senha}` : '';
   const envio = `https://vdo.ninja/?push=${sala}&ss&quality=0&proaudio=1&contenthint=motion&autostart${hash}`;
-  const assistir = `https://vdo.ninja/?view=${sala}&proaudio=1&videobitrate=${modo.kbps}&scale=100&codec=h264${modo.folga ? `&buffer=${modo.folga}&sync=0` : ''}${hash}`;
+  const assistir = modo.jogar
+    ? `${PAGINA}#sala=${sala}&kbps=${modo.kbps}${senha ? `&p=${senha}` : ''}`
+    : `https://vdo.ninja/?view=${sala}&proaudio=1&videobitrate=${modo.kbps}&scale=100&codec=h264${modo.folga ? `&buffer=${modo.folga}&sync=0` : ''}${hash}`;
   // buffer: folga em ms no player de quem assiste (a rede entrega irregular); sync=0 mantém o som junto da imagem.
   // scale=100: não reduz para o tamanho da janela de quem vê.
   // codec=h264: codifica na placa de vídeo; o padrão (VP8) usa o processador e começou em 480p a 1 fps.
@@ -189,7 +196,67 @@ ipcMain.on('status', (e, lista) => {
   escolher?.webContents.send('status', lista);
 });
 
+// --- jogar de longe: quem pediu, quem foi liberado e os controles virtuais ---
+const PANICO = 'Control+Shift+F12';
+let controles, aviso = null; // aviso: 'driver', 'panico' ou 'controle'
+let lista = [];
+const mostrarJogadores = () => { if (escolher && !escolher.isDestroyed()) escolher.webContents.send('jogadores', { lista, aviso }); };
+
+const jogadores = criarJogadores({
+  mandar(linha) {
+    if (!controles) abrirControles();
+    controles.stdin.write(`${linha}\n`);
+  },
+  responder: (conexao, msg) => { if (transmissao && !transmissao.isDestroyed()) transmissao.webContents.send('responder', conexao, msg); },
+  mudou(nova) {
+    lista = nova;
+    const alguem = lista.some((j) => j.liberado);
+    // a tecla só existe enquanto alguém controla, para não roubar o atalho de outro programa à toa
+    if (!alguem) globalShortcut.unregister(PANICO);
+    else if (!globalShortcut.isRegistered(PANICO) && !globalShortcut.register(PANICO, () => jogadores.tirarTodos())) aviso = 'panico';
+    mostrarJogadores();
+  },
+  pediu(nome) {
+    const n = new Notification({ title: `${nome} quer jogar`, body: 'Abra o Telão para liberar o controle.', icon: ICONE });
+    n.on('click', () => { escolher?.restore(); escolher?.focus(); });
+    n.show();
+  },
+});
+setInterval(() => jogadores.varrer(), 2000);
+
+function abrirControles() {
+  const este = controles = spawn(AUDIO_EXE, ['--controles']);
+  aviso = null;
+  este.stdin.on('error', () => {}); // fechou no meio de uma escrita: o 'exit' abaixo cuida
+  este.on('error', (err) => console.log('[controles] não abriu:', err.message));
+  este.stdout.on('data', (d) => {
+    const texto = String(d);
+    if (texto.includes('sem-driver')) aviso = 'driver';
+    else if (texto.includes('erro')) { aviso = 'controle'; console.log('[controles]', texto.trim()); mostrarJogadores(); }
+  });
+  este.on('close', () => {
+    if (controles !== este) return;
+    controles = null;
+    if (!lista.some((j) => j.liberado)) return;
+    const motivo = aviso ?? 'controle';
+    // o programa morreu e levou os controles: tira todo mundo sem mandar comando para ele (abriria de novo)
+    controles = { stdin: { write() {} }, kill() {} };
+    jogadores.tirarTodos();
+    controles = null;
+    aviso = motivo;
+    mostrarJogadores();
+  });
+}
+
+ipcMain.on('jogador', (e, conexao, msg) => { if (e.sender === transmissao?.webContents && jogando) jogadores.receber(conexao, msg); });
+ipcMain.handle('liberar', (e, chave) => { if (e.sender === escolher.webContents) return jogadores.liberar(chave); });
+ipcMain.handle('tirar', (e, chave) => { if (e.sender === escolher.webContents) jogadores.tirar(chave); });
+ipcMain.handle('baixar-driver', () => shell.openExternal('https://github.com/nefarius/ViGEmBus/releases/latest'));
+
 function parar() {
+  jogadores.fim();
+  controles?.kill();
+  controles = null;
   fs.rmSync(AO_VIVO, { force: true });
   captura?.kill();
   captura = null;

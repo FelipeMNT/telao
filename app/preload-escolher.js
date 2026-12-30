@@ -7,6 +7,10 @@ contextBridge.exposeInMainWorld('telao', {
   parar: () => ipcRenderer.invoke('parar'),
   aoParar: (cb) => ipcRenderer.on('parou', () => cb()),
   aoStatus: (cb) => ipcRenderer.on('status', (_e, lista) => cb(lista)),
+  aoJogadores: (cb) => ipcRenderer.on('jogadores', (_e, dados) => cb(dados)),
+  liberar: (chave) => ipcRenderer.invoke('liberar', chave),
+  tirar: (chave) => ipcRenderer.invoke('tirar', chave),
+  baixarDriver: () => ipcRenderer.invoke('baixar-driver'),
   auto: ipcRenderer.sendSync('auto'),
   aoTelaCheia: (cb) => ipcRenderer.on('tela-cheia', () => cb()),
 });

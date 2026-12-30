@@ -24,6 +24,10 @@
   .janela span { display: block; margin-top: 6px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #ao-vivo { display: none; background: var(--cartao); border: 1px solid var(--borda); border-radius: 8px; padding: 16px; }
   #link { width: 100%; margin: 8px 0 12px; }
+  .jogador { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .jogador span { flex: 1; min-width: 180px; }
+  button.perigo { background: #b3392f; }
+  #aviso-jogo { color: #ff7b72; }
   #erro { color: #ff7b72; min-height: 1.2em; }
 </style>
 </head>
@@ -38,7 +42,7 @@
       <label>O que vai transmitir
         <select id="modo" style="width:330px">
           <option value="filme">Filme: ritmo regulado, 0,3 s de atraso (até 8 Mbps)</option>
-          <option value="jogo">Jogo: 60 fps, atraso mínimo (até 12 Mbps)</option>
+          <option value="jogo">Jogo: 60 fps, atraso mínimo, amigos podem jogar</option>
           <option value="leve">Leve: 30 fps, PC ou internet fracos (até 8 Mbps)</option>
         </select>
       </label>
@@ -57,6 +61,12 @@
       <button id="copiar">Copiar link</button>
       <button class="leve" id="parar">Parar</button>
     </div>
+    <section id="jogar" hidden>
+      <h1 style="margin-top:16px">Quem quer jogar</h1>
+      <div id="jogadores"></div>
+      <p id="aviso-jogo" role="alert" hidden></p>
+      <button class="leve" id="driver" hidden>Baixar o driver do controle</button>
+    </section>
     <h1 style="margin-top:16px">Quem está assistindo</h1>
     <div id="amigos"><p>Ninguém conectado ainda.</p></div>
   </section>
@@ -113,6 +123,7 @@
     $('copiar').textContent = 'Copiado!'; // o Telão já copia o link ao começar
     $('escolha').style.display = 'none';
     $('ao-vivo').style.display = 'block';
+    $('jogar').hidden = cfg.modo !== 'jogo';
   };
   // tecla do deck: escolhe a tela inteira e transmite (se já estiver transmitindo, não mexe)
   async function telaCheia() {
@@ -125,6 +136,36 @@
   telao.aoTelaCheia(telaCheia);
   $('copiar').onclick = () => { navigator.clipboard.writeText($('link').value); $('copiar').textContent = 'Copiado!'; };
   $('parar').onclick = () => telao.parar();
+  const AVISOS = {
+    driver: 'Falta o driver que cria o controle virtual (ViGEmBus). Instale uma vez, reinicie se ele pedir e libere de novo.',
+    panico: 'Outro programa já usa Ctrl+Shift+F12: para cortar os controles, use os botões daqui.',
+    controle: 'O controle virtual parou de funcionar. Tente liberar de novo.',
+  };
+  function mostrarJogadores({ lista, aviso }) {
+    const linhas = lista.map((j) => {
+      const d = document.createElement('div');
+      d.className = 'jogador';
+      const s = document.createElement('span');
+      s.textContent = j.liberado ? `${j.nome}: jogando com o controle ${j.numero}` : `${j.nome} quer jogar`;
+      const b = document.createElement('button');
+      b.textContent = j.liberado ? 'Tirar controle' : 'Liberar controle';
+      if (j.liberado) b.className = 'perigo';
+      b.onclick = async () => { const erro = await (j.liberado ? telao.tirar(j.chave) : telao.liberar(j.chave)); if (erro) avisarJogo(erro); };
+      d.append(s, b);
+      return d;
+    });
+    const p = document.createElement('p');
+    p.textContent = lista.some((j) => j.liberado)
+      ? 'Ctrl+Shift+F12 tira o controle de todo mundo na hora, mesmo dentro do jogo.'
+      : 'Quem abrir o link e clicar em "Quero jogar" aparece aqui. Ninguém controla nada sem você liberar.';
+    $('jogadores').replaceChildren(...linhas, p);
+    avisarJogo(AVISOS[aviso]);
+    $('driver').hidden = aviso !== 'driver';
+  }
+  function avisarJogo(texto) { $('aviso-jogo').textContent = texto ?? ''; $('aviso-jogo').hidden = !texto; }
+  mostrarJogadores({ lista: [] });
+  telao.aoJogadores(mostrarJogadores);
+  $('driver').onclick = () => telao.baixarDriver();
   const LIMITE = { none: 'nada', bandwidth: 'internet', cpu: 'processador', other: 'outro' };
   // o kbps do momento sobe e desce com a cena (parada gasta pouco, ação gasta muito): mostra a média de 30 s
   const historico = [];
